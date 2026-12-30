@@ -21,11 +21,11 @@ function createMessagingGateway(io, engine = translationEngine) {
   const history = (roomId) => rooms.get(roomId) || [];
   const members = async (roomId) => io.in(roomId).fetchSockets();
 
-  // نسخة خاصة لكل مستلم: مترجمة إلى لغته هو
+  // نسخة خاصة لكل مستلم: مترجمة إلى لغته هو تلقائياً
   async function viewFor(m, peer) {
     const mine = peer.data.userId === m.senderId;
-    // المرسل يرى الترجمة إلى لغة الطرف الآخر التي اختارها
-    const lang = mine ? m.targetLang : peer.data.myLang;
+    const otherPeer = (await members(m.roomId)).find((s) => s.data.userId !== m.senderId);
+    const lang = mine ? (otherPeer?.data.myLang || m.targetLang || peer.data.myLang) : peer.data.myLang;
     const t = await engine.translate(m.originalText, m.sourceLang, lang);
     return { ...m, isMine: mine, hints: glossary.hints(m.originalText, m.sourceLang, lang), targetLang: lang, translatedText: t.translated,
              provider: t.provider, latencyMs: t.latencyMs };
@@ -49,7 +49,7 @@ function createMessagingGateway(io, engine = translationEngine) {
       await Promise.all(history(roomId).map((m) => viewFor(m, socket))));
   }
 
-async function clearRoom(roomId) {
+  async function clearRoom(roomId) {
     rooms.delete(roomId);
     fs.writeFileSync(DATA, JSON.stringify([...rooms]));
     io.to(roomId).emit("chat_cleared", { roomId });
