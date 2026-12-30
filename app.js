@@ -19,10 +19,12 @@ let recognition = null;
 let wantMic = false;  // هل يريد المستخدم بقاء الميكروفون يعمل
 let lastSaid = "", lastAt = 0;
 let speaking = 0;     // عدد المقاطع التي تُنطق الآن
+let hasJoined = false; // يمنع الدخول التلقائي قبل إدخال الاسم في شاشة البداية
 
 const room = () => $("roomId").value.trim() || "room-101";
 
 function join() {
+  if (!hasJoined) return;
   const myLang = $("myLang").value;
   $("roomTitle").textContent = `غرفة: ${room()}`;
   $("pairLabel").textContent = `${langNames[myLang]} ⇄ ${langNames[$("peerLang").value]}`;
@@ -130,7 +132,10 @@ function send() {
   $("messageInput").value = "";
 }
 
-socket.on("connect", () => { $("connStatus").textContent = "متصل"; join(); });
+socket.on("connect", () => {
+  $("connStatus").textContent = "متصل";
+  if (hasJoined) join();
+});
 socket.on("disconnect", () => { $("connStatus").textContent = "منقطع"; });
 socket.on("chat_history", (list) => { $("messages").replaceChildren(); list.forEach(render); });
 socket.on("system_notice", ({ text }) => { add("div", "notice", text, $("messages")); scrollDown(); });
@@ -161,17 +166,20 @@ $("peerLang").onchange = join;
 // رابط الدعوة، تنزيل المحادثة، مؤشر الكتابة
 const invited = new URLSearchParams(location.search).get("room");
 if (invited) $("roomId").value = invited;
-$("inviteBtn").onclick = async () => {
-  const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(room())}`;
-  try { await navigator.clipboard.writeText(link); caption("تم نسخ رابط الدعوة"); }
-  catch { caption(link); }
-};
-$("exportBtn").onclick = () => {
+
+$("exportBtn")?.onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([$("messages").innerText], { type: "text/plain" }));
   a.download = `${room()}.txt`;
   a.click();
 };
+$("exportChatBtn")?.addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([$("messages").innerText], { type: "text/plain" }));
+  a.download = `${room()}.txt`;
+  a.click();
+});
+
 let typingTimer, lastTyping = 0;
 $("messageInput").oninput = () => {
   if (Date.now() - lastTyping > 1000) { lastTyping = Date.now(); socket.emit("typing"); }
@@ -194,7 +202,7 @@ async function define(word) {
 const general = ["gender", "view", "theme", "font", "rate", "pitch", "volume"];
 const perRoom = ["myLang", "peerLang", "dialect"];
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
-function apply(values) { for (const [id, v] of Object.entries(values)) $(id).value = v; }
+function apply(values) { for (const [id, v] of Object.entries(values)) if ($(id)) $(id).value = v; }
 function look() {
   $("dialect").parentElement.hidden = $("myLang").value !== "ar";
   document.body.dataset.theme = $("theme").value;
@@ -213,25 +221,9 @@ for (const id of perRoom) $(id).addEventListener("change", () => { save(`vb:room
 $("roomId").addEventListener("change", () => { apply(load(`vb:room:${room()}`)); join(); });
 
 $("inviteBtn").onclick = async () => {
-  // غرفة جديدة برمز صعب التخمين إن كانت الغرفة الافتراضية
   if (room() === "room-101") {
     $("roomId").value = (await (await fetch("/api/rooms", { method: "POST" })).json()).roomId;
     join();
   }
-  const link = `${location.origin}/?room=${encodeURIComponent(room())}&lang=${$("peerLang").value}`;
-  try { await navigator.clipboard.writeText(link); caption("تم نسخ رابط الدعوة ✓"); }
-  catch { caption(link); }
-};
-// مسح المحادثة من الجانبين
-$("deleteChatBtn")?.addEventListener("click", () => {
-  const ok = confirm("هل أنت متأكد من حذف المحادثة من الجانبين؟ لا يمكن التراجع.");
-  if (!ok) return;
-  socket.emit("clear_chat", { roomId: room() });
-});
+  const link = `${location.origin}/?room=${encodeURIComponent(room())}`;
 
-function onChatCleared() {
-  $("messages").replaceChildren();
-}
-
-socket.on("chat_cleared", onChatCleared);
-socket.on("room_cleared", onChatCleared);
