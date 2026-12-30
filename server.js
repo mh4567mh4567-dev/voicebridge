@@ -11,8 +11,7 @@ const gateway = a.createMessagingGateway(io);
 const voice = a.createVoicePipeline(gateway);
 
 app.use(express.json({ limit: "10kb" }));
-app.use(express.static(path.join(__dirname, "public")));
-
+app.use(express.static(__dirname));
 app.get("/languages.js", (req, res) => res.sendFile(path.join(__dirname, "languages.js")));
 
 // TURN اختياري عبر متغيرات البيئة
@@ -101,6 +100,6 @@ io.on("connection", (socket) => {
     if (roomId) socket.to(roomId).emit("system_notice", { text: `غادر ${userName} المحادثة` });
   });
 });
-
+app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`VoiceBridge يعمل على المنفذ ${PORT}`));
