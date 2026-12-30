@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoiceBridge | جسر اللغة الفوري</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>VoiceBridge <small>AR / EN / DE</small></h1>
+    <label>اسمك <input id="userName" maxlength="40" value="أحمد"></label>
+    <label>رمز الغرفة <input id="roomId" maxlength="64" value="room-101"></label>
+    <label>لغتي
+      <select id="myLang"></select>
+    </label>
+    <label>لغة الطرف الآخر
+      <select id="peerLang"></select>
+    </label>
+    <label>اللهجة العربية <select id="dialect"></select></label>
+    <label>العرض <select id="view"><option value="">الأصل والترجمة</option><option value="only-tr">الترجمة فقط</option><option value="only-src">الأصل فقط</option></select></label>
+    <label>الثيم <select id="theme"><option value="">Midnight Dark</option><option value="ocean">Ocean Blue</option><option value="emerald">Emerald Dark</option><option value="violet">Royal Violet</option><option value="light">Clean Light</option></select></label>
+    <label>حجم الخط <select id="font"><option value="13px">صغير</option><option value="15px" selected>متوسط</option><option value="18px">كبير</option></select></label>
+    <label>صوت النطق <select id="gender"><option value="">تلقائي</option><option value="female">امرأة</option><option value="male">رجل</option></select></label>
+    <label>سرعة النطق <input id="rate" type="range" min="0.7" max="1.3" step="0.1" value="1"></label>
+    <label>طبقة الصوت <input id="pitch" type="range" min="0.8" max="1.2" step="0.1" value="1"></label>
+    <label>حجم الصوت <input id="volume" type="range" min="0" max="1" step="0.1" value="1"></label>
+    <label class="row"><input id="autoSpeak" type="checkbox" checked> نطق الترجمة تلقائياً</label>
+    <button id="joinBtn">انضمام / تحديث الغرفة</button>
+    <button id="inviteBtn">نسخ رابط الدعوة</button>
+    <button id="exportBtn">تنزيل المحادثة</button>
+    <p>الحالة: <b id="connStatus">غير متصل</b><br>زمن الترجمة: <b id="lastLatency">--</b><br>المزود: <b id="activeProvider">--</b></p>
+  </aside>
+  <main>
+    <header>
+      <div><h2 id="roomTitle"></h2><span id="pairLabel"></span></div>
+      <button id="callBtn">📞 صوت</button><button id="videoBtn">🎥 فيديو</button><button id="acceptBtn">قبول</button><button id="hangBtn">إنهاء</button>
+      <button id="voiceBtn">بدء الميكروفون المترجم</button>
+    </header>
+    <div id="videos" hidden><video id="remoteVideo" autoplay playsinline></video><video id="localVideo" autoplay playsinline muted></video></div>
+    <div id="caption" hidden></div>
+    <section id="messages"></section>
+    <div id="typing" class="notice"></div>
+    <footer>
+      <textarea id="messageInput" rows="1" maxlength="500" placeholder="اكتب رسالتك... (Enter للإرسال)"></textarea>
+      <button id="sendBtn">إرسال</button>
+    </footer>
+  </main>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/languages.js"></script>
+<script src="app.js"></script>
+<script src="call.js"></script>
+</body>
+</html>
