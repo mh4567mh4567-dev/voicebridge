@@ -222,3 +222,12 @@ $("inviteBtn").onclick = async () => {
   try { await navigator.clipboard.writeText(link); caption("تم نسخ رابط الدعوة ✓"); }
   catch { caption(link); }
 };
+deleteChatBtn?.addEventListener("click", () => {
+  const ok = confirm("هل أنت متأكد من حذف المحادثة من الجانبين؟ لا يمكن التراجع.");
+  if (!ok) return;
+  socket.emit("clear_chat");
+});
+
+socket.on("chat_cleared", () => {
+  messagesContainer.innerHTML = "";
+});
