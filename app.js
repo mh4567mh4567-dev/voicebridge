@@ -16,10 +16,10 @@ if (!userId) {
 const socket = io({ auth: { userId } });
 
 let recognition = null;
-let wantMic = false;  // هل يريد المستخدم بقاء الميكروفون يعمل
+let wantMic = false;
 let lastSaid = "", lastAt = 0;
-let speaking = 0;     // عدد المقاطع التي تُنطق الآن
-let hasJoined = false; // يمنع الدخول التلقائي قبل إدخال الاسم في شاشة البداية
+let speaking = 0;
+let hasJoined = false;
 
 const room = () => $("roomId").value.trim() || "room-101";
 
@@ -27,11 +27,10 @@ function join() {
   if (!hasJoined) return;
   const myLang = $("myLang").value;
   $("roomTitle").textContent = `غرفة: ${room()}`;
-  $("pairLabel").textContent = `${langNames[myLang]} ⇄ ${langNames[$("peerLang").value]}`;
+  $("pairLabel").textContent = `${langNames[myLang]} ⇄ في انتظار الطرف الآخر...`;
   socket.emit("join_room", { roomId: room(), userName: $("userName").value.trim() || "مستخدم", myLang });
 }
 
-// textContent فقط: لا يُنفَّذ أي كود يرسله المستخدمون
 function add(tag, className, text, parent) {
   const el = document.createElement(tag);
   el.className = className;
@@ -68,17 +67,14 @@ function caption(text) {
   $("caption").textContent = text;
 }
 
-// يفضّل الأصوات الأقرب للبشري المطابقة للغة
 function bestVoice(locale) {
   const score = (v) => (v.lang === locale ? 2 : 0) + (/natural|neural|premium/i.test(v.name) ? 4 : /google|microsoft/i.test(v.name) ? 1 : 0);
   const gender = $("gender").value;
-  // المتصفح لا يصرّح بجنس الصوت، فنستدل من اسمه
   const names = { female: /female|zira|samantha|anna|katja|salma|zariyah|hoda/i, male: /\bmale|david|mark|daniel|stefan|conrad|hamed|shakir|naayf/i }[gender];
   return speechSynthesis.getVoices().filter((v) => v.lang.slice(0, 2) === locale.slice(0, 2))
     .sort((a, b) => score(b) + (names?.test(b.name) ? 10 : 0) - score(a) - (names?.test(a.name) ? 10 : 0))[0];
 }
 
-// speechSynthesis يصفّ المقاطع بنفسه؛ ونوقف الميكروفون أثناء النطق
 function speak(text, lang, force) {
   if ((!force && !$("autoSpeak").checked) || !("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(String(text || "").replace(/https?:\/\/\S+|\p{Extended_Pictographic}/gu, "").trim());
@@ -87,7 +83,7 @@ function speak(text, lang, force) {
   u.voice = bestVoice(u.lang) || null;
   for (const k of ["rate", "pitch", "volume"]) u[k] = Number($(k).value);
   speaking++;
-  $("remoteVideo").volume = 0.2; // خفض صوت الطرف الآخر أثناء نطق الترجمة
+  $("remoteVideo").volume = 0.2;
   recognition?.abort();
   u.onend = u.onerror = () => { speaking = Math.max(0, speaking - 1); if (!speaking) $("remoteVideo").volume = 1; listen(); };
   speechSynthesis.speak(u);
@@ -112,7 +108,6 @@ function listen() {
       caption(`تعذر تشغيل الميكروفون: ${e.error}`);
     }
   };
-  // المتصفح يوقف الاستماع عند الصمت، فنعيد تشغيله
   recognition.onend = () => { recognition = null; setTimeout(listen, 300); };
   recognition.start();
 }
@@ -163,9 +158,9 @@ $("messageInput").onkeydown = (e) => {
 $("myLang").onchange = () => { join(); recognition?.abort(); };
 $("peerLang").onchange = join;
 
-// رابط الدعوة، تنزيل المحادثة، مؤشر الكتابة
 const invited = new URLSearchParams(location.search).get("room");
 if (invited) $("roomId").value = invited;
+
 $("exportChatBtn")?.addEventListener("click", () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([$("messages").innerText], { type: "text/plain" }));
@@ -191,7 +186,6 @@ async function define(word) {
   } catch { caption("تعذر الوصول إلى القاموس"); }
 }
 
-// الإعدادات: المظهر عام، واللغة لكل غرفة
 const general = ["gender", "view", "theme", "font", "rate", "pitch", "volume"];
 const perRoom = ["myLang", "peerLang", "dialect"];
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -219,4 +213,27 @@ $("inviteBtn").onclick = async () => {
     join();
   }
   const link = `${location.origin}/?room=${encodeURIComponent(room())}`;
+  try { await navigator.clipboard.writeText(link); caption("تم نسخ رابط الدعوة ✓"); }
+  catch { caption(link); }
+};
 
+// تعبئة شاشة الدخول المستقلة
+if ($("entryLang")) {
+  $("entryLang").replaceChildren();
+  for (const l of LANGUAGES) $("entryLang").add(new Option(`${l.flag} ${l.nativeName}`, l.code));
+  $("entryLang").value = $("myLang").value || "ar";
+}
+if ($("entryRoom")) {
+  $("entryRoom").value = invited || $("roomId").value || "room-101";
+}
+
+// زر دخول المحادثة: يفصل الواجهتين تماماً
+$("startChatBtn").onclick = () => {
+  const name = $("entryName").value.trim();
+  const roomCode = $("entryRoom").value.trim();
+
+  if (!name) {
+    $("entryName").style.borderColor = "#dc2626";
+    return $("entryName").focus();
+  }
+  if (!roomCode) {
