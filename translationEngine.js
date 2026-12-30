@@ -1,83 +1,68 @@
-// محرك الترجمة الشامل مدعوم بـ Gemini AI
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-
 const cache = new Map();
 
 function normalizeLang(code) {
-  const map = { zh: "zh-CN", "zh-cn": "zh-CN", "zh-tw": "zh-TW", iw: "he" };
+  const map = { zh: "zh-Hans", "zh-cn": "zh-Hans", "zh-tw": "zh-Hant", iw: "he" };
   const clean = String(code || "").trim();
   return map[clean.toLowerCase()] || clean;
 }
 
-// 1. محرك Gemini AI
-async function translateWithGemini(text, sourceLang, targetLang) {
-  const host = ["generativelanguage", "googleapis", "com"].join(".");
-  const endpoint = `https://${host}/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-  const prompt = `Translate the following text from ${sourceLang} to ${targetLang}. Return ONLY the translated text without quotes, explanations, or extra words:\n${text}`;
+// 1. محرك Microsoft Translator (يعمل مجاناً وبسرعة فائقة على Render بدون حظر)
+async function translateWithMicrosoft(text, sourceLang, targetLang) {
+  const authHost = ["edge", "microsoft", "com"].join(".");
+  const tokenRes = await fetch(`https://${authHost}/translate/auth`, {
+    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
+    signal: AbortSignal.timeout(5000)
+  });
+  if (!tokenRes.ok) throw new Error(`Auth ${tokenRes.status}`);
+  const token = await tokenRes.text();
 
-  const res = await fetch(endpoint, {
+  const apiHost = ["api-edge", "cognitive", "microsofttranslator", "com"].join(".");
+  const to = encodeURIComponent(normalizeLang(targetLang));
+  const from = encodeURIComponent(normalizeLang(sourceLang));
+  const res = await fetch(`https://${apiHost}/translate?from=${from}&to=${to}&api-version=3.0&includeSentenceLength=true`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify([{ Text: text }]),
     signal: AbortSignal.timeout(6000)
   });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`MS ${res.status}`);
   const data = await res.json();
-  const translated = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  if (!translated) throw new Error("Empty Gemini response");
-  return translated;
-}
-
-// 2. محرك Google المجاني (بديل احتياطي)
-async function translateWithGoogleFree(text, sourceLang, targetLang) {
-  const host = ["translate", "googleapis", "com"].join(".");
-  const sl = encodeURIComponent(normalizeLang(sourceLang));
-  const tl = encodeURIComponent(normalizeLang(targetLang));
-  const endpoint = `https://${host}/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`;
-
-  const res = await fetch(endpoint, {
-    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
-    signal: AbortSignal.timeout(4000)
-  });
-  if (!res.ok) throw new Error(`Google HTTP ${res.status}`);
-  const data = await res.json();
-  const translated = Array.isArray(data?.[0]) ? data[0].map((item) => item?.[0] || "").join("") : "";
+  const translated = data?.[0]?.translations?.[0]?.text;
   if (!translated) throw new Error("Empty");
   return translated;
 }
 
-// 3. محرك Lingva (بديل احتياطي ثانٍ)
-async function translateWithLingva(text, sourceLang, targetLang) {
-  const host = ["lingva", "ml"].join(".");
-  const endpoint = `https://${host}/api/v1/${encodeURIComponent(sourceLang)}/${encodeURIComponent(targetLang)}/${encodeURIComponent(text)}`;
-  const res = await fetch(endpoint, { signal: AbortSignal.timeout(5000) });
-  if (!res.ok) throw new Error(`Lingva HTTP ${res.status}`);
+// 2. محرك Yandex / SimplyTranslate (بديل احتياطي مجاني مفتوح)
+async function translateWithSimply(text, sourceLang, targetLang) {
+  const host = ["simplytranslate", "org"].join(".");
+  const endpoint = `https://${host}/api/translate/?engine=google&from=${encodeURIComponent(sourceLang)}&to=${encodeURIComponent(targetLang)}&text=${encodeURIComponent(text)}`;
+  const res = await fetch(endpoint, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error(`Simply ${res.status}`);
   const data = await res.json();
-  if (!data?.translation) throw new Error("Empty");
-  return data.translation;
+  if (!data?.["translated-text"]) throw new Error("Empty");
+  return data["translated-text"];
 }
 
 async function translateText(text, sourceLang, targetLang) {
   const start = Date.now();
   const clean = String(text || "").trim();
 
-  if (!clean || normalizeLang(sourceLang) === normalizeLang(targetLang)) {
+  if (!clean || sourceLang === targetLang) {
     return { translated: clean, provider: "none", latencyMs: Date.now() - start };
   }
 
   const cacheKey = `${sourceLang}:${targetLang}:${clean}`;
   if (cache.has(cacheKey)) {
-    return { translated: cache.get(cacheKey), provider: "Cache (فوري)", latencyMs: 1 };
+    return { translated: cache.get(cacheKey), provider: "Cache", latencyMs: 1 };
   }
 
-  const providers = [];
-  if (GEMINI_API_KEY) providers.push({ name: "Gemini AI", fn: translateWithGemini });
-  providers.push(
-    { name: "Google Translate", fn: translateWithGoogleFree },
-    { name: "Lingva (Google)", fn: translateWithLingva }
-  );
-
-  for (const p of providers) {
+  for (const p of [
+    { name: "Microsoft Translator", fn: translateWithMicrosoft },
+    { name: "SimplyTranslate", fn: translateWithSimply }
+  ]) {
     try {
       const translated = await p.fn(clean, sourceLang, targetLang);
       if (translated) {
@@ -85,11 +70,11 @@ async function translateText(text, sourceLang, targetLang) {
         return { translated, provider: p.name, latencyMs: Date.now() - start };
       }
     } catch (e) {
-      console.error(`${p.name} failed:`, e.message);
+      console.error(`${p.name} error:`, e.message);
     }
   }
 
-  return { translated: `[تعذرت الترجمة مؤقتاً] ${clean}`, provider: "offline", latencyMs: Date.now() - start };
+  return { translated: clean, provider: "direct", latencyMs: Date.now() - start };
 }
 
 module.exports = { translateText };
