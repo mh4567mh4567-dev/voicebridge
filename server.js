@@ -44,11 +44,14 @@ app.post("/api/translate", async (req, res) => {
       !a.LANGS.includes(sourceLang) || !a.LANGS.includes(targetLang)) {
     return res.status(400).json({ error: "bad_request" });
   }
-  res.json(await a.translationEngine.translate(text, sourceLang, targetLang));
-});
+  io.on("connection", (socket) => {
+  socket.on("clear_chat", async (p) => {
+    const roomId = socket.data.roomId || String(p?.roomId || "").slice(0, 64);
+    if (!roomId) return;
+    await gateway.clearRoom(roomId);
+    io.to(roomId).emit("chat_cleared");
+  });
 
-io.on("connection", (socket) => {socket.on("clear_chat", async () => {
-    const { roomId } = socket.data;
     if (!roomId) return;
     await gateway.clearRoom(roomId);
   });
