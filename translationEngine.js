@@ -1,15 +1,27 @@
-// محرك الترجمة: يدعم Google Cloud API الرسمي + بديل Google Translate الفوري
+// محرك الترجمة الشامل لجميع اللغات المضافة
 const GOOGLE_API_KEY = process.env.GOOGLE_TRANSLATE_API_KEY || "";
 
+// توحيد رموز اللغات لتتوافق 100% مع خوادم جوجل
+function normalizeLang(code) {
+  const map = {
+    zh: "zh-CN",
+    "zh-cn": "zh-CN",
+    "zh-tw": "zh-TW",
+    iw: "he"
+  };
+  const clean = String(code || "").trim();
+  return map[clean.toLowerCase()] || clean;
+}
+
 async function translateWithGoogleOfficial(text, sourceLang, targetLang) {
-  const url = `https://googleapis.com{encodeURIComponent(GOOGLE_API_KEY)}`;
-  const res = await fetch(url, {
+  const endpoint = "https://googleapis.com" + encodeURIComponent(GOOGLE_API_KEY);
+  const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       q: text,
-      source: sourceLang,
-      target: targetLang,
+      source: normalizeLang(sourceLang),
+      target: normalizeLang(targetLang),
       format: "text"
     }),
     signal: AbortSignal.timeout(6000)
@@ -23,11 +35,15 @@ async function translateWithGoogleOfficial(text, sourceLang, targetLang) {
 }
 
 async function translateWithGoogleFree(text, sourceLang, targetLang) {
-  const url = `https://googleapis.com{encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  const sl = encodeURIComponent(normalizeLang(sourceLang));
+  const tl = encodeURIComponent(normalizeLang(targetLang));
+  const q = encodeURIComponent(text);
+  const endpoint = "https://googleapis.com" + sl + "&tl=" + tl + "&dt=t&q=" + q;
+
+  const res = await fetch(endpoint, { signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error(`Google Free HTTP ${res.status}`);
   const data = await res.json();
-  // تجميع جميع الأسطر والجمل المترجمة بالكامل
+
   const translated = Array.isArray(data?.[0])
     ? data[0].map((item) => item?.[0] || "").join("")
     : "";
@@ -39,7 +55,7 @@ async function translateText(text, sourceLang, targetLang) {
   const start = Date.now();
   const clean = String(text || "").trim();
 
-  if (!clean || sourceLang === targetLang) {
+  if (!clean || normalizeLang(sourceLang) === normalizeLang(targetLang)) {
     return {
       translated: clean,
       provider: "none",
@@ -61,7 +77,7 @@ async function translateText(text, sourceLang, targetLang) {
     }
   }
 
-  // 2. المحاولة الثانية: محرك Google Translate الفوري (يعمل بدون مفتاح لكل كلمة وسطر)
+  // 2. المحاولة الثانية: محرك Google Translate الفوري لجميع اللغات
   try {
     const translated = await translateWithGoogleFree(clean, sourceLang, targetLang);
     return {
