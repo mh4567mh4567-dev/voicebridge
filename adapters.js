@@ -49,7 +49,13 @@ function createMessagingGateway(io, engine = translationEngine) {
       await Promise.all(history(roomId).map((m) => viewFor(m, socket))));
   }
 
-  return { publish, sendHistory };
+async function clearRoom(roomId) {
+    rooms.delete(roomId);
+    fs.writeFileSync(DATA, JSON.stringify([...rooms]));
+    io.to(roomId).emit("chat_cleared", { roomId });
+  }
+
+  return { publish, sendHistory, clearRoom };
 }
 
 // يتحقق من المدخلات ويبني الرسالة. الاسم والغرفة من الخادم لا من الحمولة
@@ -57,9 +63,18 @@ function buildMessage(socket, p) {
   const text = typeof p?.text === "string" ? p.text.trim().slice(0, 500) : "";
   const { roomId, userId, userName } = socket.data;
   if (!roomId || !text || !LANGS.includes(p.sourceLang) || !LANGS.includes(p.targetLang)) return null;
-  return { id: randomUUID(), tempId: p.tempId, roomId, senderId: userId, senderName: userName,
-           originalText: text, sourceLang: p.sourceLang, targetLang: p.targetLang,
-           status: "sent", timestamp: Date.now() };
+  return {
+    id: randomUUID(),
+    tempId: p.tempId,
+    roomId,
+    senderId: userId,
+    senderName: userName,
+    originalText: text,
+    sourceLang: p.sourceLang,
+    targetLang: p.targetLang,
+    status: "sent",
+    timestamp: Date.now()
+  };
 }
 
 // VoicePipeline: يستقبل نص STT الآن، ولاحقاً صوت WebRTC/SFU
@@ -71,10 +86,5 @@ function createVoicePipeline(gateway) {
     }
   };
 }
-async function clearRoom(roomId) {
-    rooms.delete(roomId);
-    fs.writeFileSync(DATA, JSON.stringify([...rooms]));
-    io.to(roomId).emit("chat_cleared", { roomId });
-  }
-return { publish, sendHistory, clearRoom };
+
 module.exports = { LANGS, translationEngine, createMessagingGateway, createVoicePipeline, buildMessage };
