@@ -8,6 +8,7 @@
 </head>
 <body>
 
+  <!-- شاشة الدخول المستقلة: تظهر وحدها تماماً قبل المحادثة -->
   <div id="welcomeOverlay" style="min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg)">
     <div style="background:var(--panel);padding:28px;border-radius:16px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px;border:1px solid #ffffff1a;box-shadow:0 20px 40px #00000080">
       <h2 style="text-align:center;font-size:22px">مرحباً بك في VoiceBridge</h2>
@@ -22,7 +23,7 @@
       </label>
       
       <label>لغتي التي أتحدث بها
-        <select id="entryLang">
+        <select id="userLangSelect">
           <option value="ar" selected>🇸🇦 العربية</option>
           <option value="en">🇺🇸 English</option>
           <option value="de">🇩🇪 Deutsch</option>
@@ -42,13 +43,14 @@
     </div>
   </div>
 
-  <div class="app" id="chatApp" hidden>
+  <!-- واجهة المحادثة: مخفية تماماً بـ display:none ولا تظهر إلا بعد الدخول -->
+  <div class="app" id="chatApp" style="display:none">
     <aside>
       <h1>VoiceBridge <small>AR / EN / DE</small></h1>
       <label>اسمك <input id="userName" type="text" placeholder="مستخدم"></label>
       <label>رمز الغرفة <input id="roomId" type="text" value="room-101"></label>
       <label>لغتي <select id="myLang"></select></label>
-      <label hidden>لغة الطرف الآخر <select id="peerLang"></select></label>
+      <label style="display:none">لغة الطرف الآخر <select id="peerLang"></select></label>
       <label>اللهجة العربية <select id="dialect"></select></label>
       
       <label>العرض
@@ -135,5 +137,38 @@
   <script src="/languages.js"></script>
   <script src="app.js"></script>
   <script src="call.js"></script>
+  <script>
+    // تعبئة رمز الغرفة من الرابط تلقائياً إن وُجد
+    const urlRoom = new URLSearchParams(location.search).get("room");
+    if (urlRoom) document.getElementById("entryRoom").value = urlRoom;
+
+    // زر الدخول المستقل
+    document.getElementById("startChatBtn").onclick = function () {
+      const name = document.getElementById("entryName").value.trim();
+      const roomCode = document.getElementById("entryRoom").value.trim();
+      const lang = document.getElementById("userLangSelect").value;
+
+      if (!name) {
+        document.getElementById("entryName").style.borderColor = "#dc2626";
+        return document.getElementById("entryName").focus();
+      }
+      if (!roomCode) {
+        document.getElementById("entryRoom").style.borderColor = "#dc2626";
+        return document.getElementById("entryRoom").focus();
+      }
+
+      document.getElementById("userName").value = name;
+      document.getElementById("roomId").value = roomCode;
+      document.getElementById("myLang").value = lang;
+
+      // إخفاء شاشة الدخول وإظهار الدردشة بالكامل
+      document.getElementById("welcomeOverlay").style.display = "none";
+      document.getElementById("chatApp").style.display = "";
+
+      if (typeof look === "function") look();
+      if (typeof hasJoined !== "undefined") hasJoined = true;
+      if (typeof join === "function") join();
+    };
+  </script>
 </body>
 </html>
