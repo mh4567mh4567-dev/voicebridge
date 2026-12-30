@@ -47,7 +47,11 @@ app.post("/api/translate", async (req, res) => {
   res.json(await a.translationEngine.translate(text, sourceLang, targetLang));
 });
 
-io.on("connection", (socket) => {
+io.on("connection", (socket) => {socket.on("clear_chat", async () => {
+    const { roomId } = socket.data;
+    if (!roomId) return;
+    await gateway.clearRoom(roomId);
+  });
   socket.data.userId = String(socket.handshake.auth?.userId || socket.id);
 
   socket.on("join_room", async (p) => {
