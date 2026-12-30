@@ -27,7 +27,7 @@
   const autoSpeakEl = $("autoSpeak");
   const joinBtn = $("joinBtn");
   const inviteBtn = $("inviteBtn");
-  const exportChatBtn = $("exportChatBtn") \vert{}\vert{} $("exportBtn");
+  const exportChatBtn = $("exportChatBtn") || $("exportBtn");
   const deleteChatBtn = $("deleteChatBtn");
   const connStatus = $("connStatus");
   const lastLatency = $("lastLatency");
@@ -140,7 +140,7 @@
         : Boolean(currentName && senderName === currentName);
 
     return {
-      id: msg.id || msg.messageId || `${senderName}-${msg.timestamp || Date.now()}-${originalText.slice(0, 12)}`,
+      id: msg.id || msg.messageId || msg.tempId || `${senderName}-${msg.timestamp || Date.now()}-${originalText.slice(0, 12)}`,
       senderName,
       originalText,
       translatedText,
@@ -216,17 +216,13 @@
 
     clearMessagesView();
 
-    const payload = {
+    socket.emit("join_room", {
       roomId: cleanRoom,
       myLang,
       peerLang,
-      sourceLang: myLang,
-      targetLang: peerLang,
       username: cleanName,
       userName: cleanName
-    };
-    socket.emit("join_room", payload);
-    socket.emit("join", payload);
+    });
   }
 
   joinBtn?.addEventListener("click", joinCurrentRoom);
@@ -253,3 +249,164 @@
     a.href = URL.createObjectURL(blob);
     a.download = `voicebridge-${currentRoom || "chat"}.txt`;
     a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  deleteChatBtn?.addEventListener("click", () => {
+    const ok = confirm("هل أنت متأكد من حذف المحادثة من الجانبين؟ لا يمكن التراجع.");
+    if (!ok) return;
+    const roomId = (roomIdEl?.value || currentRoom || "").trim();
+    socket.emit("clear_chat", { roomId });
+  });
+
+  function onChatCleared() {
+    clearMessagesView();
+  }
+
+  socket.on("chat_cleared", onChatCleared);
+  socket.on("room_cleared", onChatCleared);
+
+  function sendMessage() {
+    const text = (messageInput?.value || "").trim();
+    if (!text) return;
+
+    if (!currentRoom || !(roomIdEl?.value || "").trim()) {
+      joinCurrentRoom();
+    }
+
+    const sourceLang = myLangEl?.value || "ar";
+    const targetLang = peerLangEl?.value || "en";
+    const roomId = (roomIdEl?.value || currentRoom || "").trim();
+    const senderName = (userNameEl?.value || currentName || "مستخدم").trim();
+    const tempId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    const payload = {
+      roomId,
+      text,
+      sourceLang,
+      targetLang,
+      username: senderName,
+      userName: senderName,
+      tempId
+    };
+
+    // عرض فوري للرسالة المرسلة حتى لا تبقى الشاشة فارغة إذا تأخر السيرفر
+    appendMessage({
+      id: tempId,
+      senderName,
+      originalText: text,
+      translatedText: text,
+      sourceLang,
+      targetLang,
+      timestamp: Date.now(),
+      isMine: true
+    });
+
+    socket.emit("send_message", payload);
+
+    messageInput.value = "";
+    messageInput.style.height = "auto";
+  }
+
+  sendBtn?.addEventListener("click", sendMessage);
+  messageInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  messageInput?.addEventListener("input", () => {
+    socket.emit("typing", { isTyping: true, roomId: currentRoom, username: currentName });
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(
+      () => socket.emit("typing", { isTyping: false, roomId: currentRoom, username: currentName }),
+      900
+    );
+  });
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  voiceBtn?.addEventListener("click", () => {
+    if (!SpeechRec) {
+      alert("المتصفح لا يدعم التعرف الصوتي المباشر.");
+      return;
+    }
+    if (listening) {
+      recognition?.stop();
+      listening = false;
+      voiceBtn.textContent = "بدء الميكروفون المترجم";
+      return;
+    }
+    recognition = new SpeechRec();
+    recognition.lang = (myLangEl?.value || "ar") === "ar" ? (dialectEl?.value || "ar-SA") : myLangEl.value;
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (!transcript) return;
+      socket.emit("voice_transcript", {
+        roomId: currentRoom,
+        text: transcript,
+        sourceLang: myLangEl?.value || "ar",
+        targetLang: peerLangEl?.value || "en",
+        tempId: Date.now()
+      });
+    };
+    recognition.onend = () => {
+      listening = false;
+      voiceBtn.textContent = "بدء الميكروفون المترجم";
+    };
+    recognition.start();
+    listening = true;
+    voiceBtn.textContent = "إيقاف الميكروفون";
+  });
+
+  socket.on("connect", () => {
+    if (connStatus) connStatus.textContent = "متصل";
+    if (currentRoom && currentName) {
+      joinCurrentRoom();
+    }
+  });
+
+  socket.on("disconnect", () => {
+    if (connStatus) connStatus.textContent = "غير متصل";
+  });
+
+  function onHistory(data) {
+    const list = Array.isArray(data) ? data : data?.messages;
+    clearMessagesView();
+    if (Array.isArray(list)) {
+      list.forEach((m) => appendMessage(m, { speak: false }));
+    }
+  }
+
+  socket.on("chat_history", onHistory);
+  socket.on("room_history", onHistory);
+
+  function onIncoming(msg) {
+    appendMessage(msg, { speak: true });
+  }
+
+  socket.on("receive_message", onIncoming);
+  socket.on("new_message", onIncoming);
+  socket.on("chat_message", onIncoming);
+  socket.on("message", onIncoming);
+  socket.on("receive_voice_translation", onIncoming);
+
+  socket.on("system_notice", (data) => {
+    if (!data?.text || !messagesEl) return;
+    const div = document.createElement("div");
+    div.className = "notice";
+    div.textContent = data.text;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  });
+
+  socket.on("typing", (data) => {
+    if (!typingEl) return;
+    const name = data?.name || data?.username || data?.userName || "";
+    const active = data?.isTyping !== false && Boolean(name);
+    typingEl.textContent = active ? `${name} يكتب الآن...` : "";
+  });
+
+  setTimeout(() => userNameEl?.focus(), 50);
+})();
