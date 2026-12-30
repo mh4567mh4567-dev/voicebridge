@@ -64,6 +64,12 @@ io.on("connection", (socket) => {
     Object.assign(socket.data, { roomId, myLang: p.myLang,
       userName: String(p.userName || "مستخدم").slice(0, 40) });
     socket.join(roomId);
+
+    // إرسال بيانات الأعضاء ولغاتهم للطرفين لربطهما تلقائياً
+    const sockets = await io.in(roomId).fetchSockets();
+    const peersInfo = sockets.map((s) => ({ userId: s.data.userId, name: s.data.userName, lang: s.data.myLang }));
+    io.to(roomId).emit("room_peers", peersInfo);
+
     await gateway.sendHistory(socket, roomId);
     if (old !== roomId) socket.to(roomId).emit("system_notice",
       { text: `انضم ${socket.data.userName} إلى المحادثة` });
@@ -89,9 +95,14 @@ io.on("connection", (socket) => {
       if (inRoom(p?.to)) io.to(p.to).emit(event, { from: socket.id, data: p.data, reason: p.reason });
     });
   }
-  socket.on("disconnecting", () => {
+  socket.on("disconnecting", async () => {
     const { roomId } = socket.data;
-    if (roomId) socket.to(roomId).emit("call:hangup", { from: socket.id });
+    if (roomId) {
+      socket.to(roomId).emit("call:hangup", { from: socket.id });
+      const sockets = (await io.in(roomId).fetchSockets()).filter((s) => s.id !== socket.id);
+      const peersInfo = sockets.map((s) => ({ userId: s.data.userId, name: s.data.userName, lang: s.data.myLang }));
+      socket.to(roomId).emit("room_peers", peersInfo);
+    }
   });
 
   socket.on("typing", () => {
