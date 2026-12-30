@@ -14,7 +14,6 @@ app.use(express.json({ limit: "10kb" }));
 app.use(express.static(__dirname));
 app.get("/languages.js", (req, res) => res.sendFile(path.join(__dirname, "languages.js")));
 
-// TURN اختياري عبر متغيرات البيئة
 app.get("/api/ice", (req, res) => {
   const iceServers = [{ urls: "stun:https://google.com" }];
   if (process.env.TURN_URL) iceServers.push({ urls: process.env.TURN_URL, username: process.env.TURN_USER, credential: process.env.TURN_PASS });
@@ -26,7 +25,6 @@ app.post("/api/rooms", (req, res) => {
   res.json({ roomId, invitePath: `/?room=${roomId}` });
 });
 
-// معاني الكلمات: المصدر الخارجي يغطي الإنجليزية فقط
 app.get("/api/dictionary", async (req, res) => {
   const word = String(req.query.word || "").slice(0, 40);
   if (!word || req.query.lang !== "en") return res.status(404).json({ error: "unsupported" });
@@ -65,7 +63,6 @@ io.on("connection", (socket) => {
       userName: String(p.userName || "مستخدم").slice(0, 40) });
     socket.join(roomId);
 
-    // إرسال بيانات الأعضاء ولغاتهم للطرفين لربطهما تلقائياً
     const sockets = await io.in(roomId).fetchSockets();
     const peersInfo = sockets.map((s) => ({ userId: s.data.userId, name: s.data.userName, lang: s.data.myLang }));
     io.to(roomId).emit("room_peers", peersInfo);
@@ -80,7 +77,6 @@ io.on("connection", (socket) => {
     if (m) gateway.publish(m.roomId, m, "receive_message", true);
   });
 
-  // إشارة المكالمة: التمرير مسموح داخل الغرفة نفسها فقط
   const inRoom = (id) => io.sockets.adapter.rooms.get(socket.data.roomId)?.has(id);
   socket.on("call:invite", (p) => {
     const { roomId, userName } = socket.data;
@@ -121,3 +117,4 @@ io.on("connection", (socket) => {
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`VoiceBridge يعمل على المنفذ ${PORT}`));
+
