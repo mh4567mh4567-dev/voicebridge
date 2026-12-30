@@ -166,13 +166,6 @@ $("peerLang").onchange = join;
 // رابط الدعوة، تنزيل المحادثة، مؤشر الكتابة
 const invited = new URLSearchParams(location.search).get("room");
 if (invited) $("roomId").value = invited;
-
-$("exportBtn")?.onclick = () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([$("messages").innerText], { type: "text/plain" }));
-  a.download = `${room()}.txt`;
-  a.click();
-};
 $("exportChatBtn")?.addEventListener("click", () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([$("messages").innerText], { type: "text/plain" }));
