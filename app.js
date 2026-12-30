@@ -217,7 +217,6 @@ $("inviteBtn").onclick = async () => {
   catch { caption(link); }
 };
 
-// تعبئة شاشة الدخول المستقلة
 if ($("entryLang")) {
   $("entryLang").replaceChildren();
   for (const l of LANGUAGES) $("entryLang").add(new Option(`${l.flag} ${l.nativeName}`, l.code));
@@ -227,7 +226,6 @@ if ($("entryRoom")) {
   $("entryRoom").value = invited || $("roomId").value || "room-101";
 }
 
-// زر دخول المحادثة: يفصل الواجهتين تماماً
 $("startChatBtn").onclick = () => {
   const name = $("entryName").value.trim();
   const roomCode = $("entryRoom").value.trim();
@@ -237,3 +235,8 @@ $("startChatBtn").onclick = () => {
     return $("entryName").focus();
   }
   if (!roomCode) {
+    $("entryRoom").style.borderColor = "#dc2626";
+    return $("entryRoom").focus();
+  }
+
+  $("userName").value = name;
