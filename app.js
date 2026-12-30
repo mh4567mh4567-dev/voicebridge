@@ -220,5 +220,3 @@ $("inviteBtn").onclick = async () => {
   }
   const link = `${location.origin}/?room=${encodeURIComponent(room())}&lang=${$("peerLang").value}`;
   try { await navigator.clipboard.writeText(link); caption("تم نسخ رابط الدعوة ✓"); }
-  catch { caption(link); }
-};
