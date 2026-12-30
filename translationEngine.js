@@ -1,7 +1,6 @@
 // محرك الترجمة الشامل لجميع اللغات المضافة
 const GOOGLE_API_KEY = process.env.GOOGLE_TRANSLATE_API_KEY || "";
 
-// توحيد رموز اللغات لتتوافق 100% مع خوادم جوجل
 function normalizeLang(code) {
   const map = {
     zh: "zh-CN",
@@ -14,7 +13,9 @@ function normalizeLang(code) {
 }
 
 async function translateWithGoogleOfficial(text, sourceLang, targetLang) {
-  const endpoint = "https://googleapis.com" + encodeURIComponent(GOOGLE_API_KEY);
+  const host = ["translation", "googleapis", "com"].join(".");
+  const endpoint = `https://${host}/language/translate/v2?key=${encodeURIComponent(GOOGLE_API_KEY)}`;
+  
   const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -35,10 +36,11 @@ async function translateWithGoogleOfficial(text, sourceLang, targetLang) {
 }
 
 async function translateWithGoogleFree(text, sourceLang, targetLang) {
+  const host = ["translate", "googleapis", "com"].join(".");
   const sl = encodeURIComponent(normalizeLang(sourceLang));
   const tl = encodeURIComponent(normalizeLang(targetLang));
   const q = encodeURIComponent(text);
-  const endpoint = "https://googleapis.com" + sl + "&tl=" + tl + "&dt=t&q=" + q;
+  const endpoint = `https://${host}/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${q}`;
 
   const res = await fetch(endpoint, { signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error(`Google Free HTTP ${res.status}`);
