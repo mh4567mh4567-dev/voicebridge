@@ -16,7 +16,7 @@ app.get("/languages.js", (req, res) => res.sendFile(path.join(__dirname, "langua
 
 // TURN اختياري عبر متغيرات البيئة
 app.get("/api/ice", (req, res) => {
-  const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+  const iceServers = [{ urls: "stun:https://google.com" }];
   if (process.env.TURN_URL) iceServers.push({ urls: process.env.TURN_URL, username: process.env.TURN_USER, credential: process.env.TURN_PASS });
   res.json({ iceServers });
 });
@@ -31,7 +31,7 @@ app.get("/api/dictionary", async (req, res) => {
   const word = String(req.query.word || "").slice(0, 40);
   if (!word || req.query.lang !== "en") return res.status(404).json({ error: "unsupported" });
   try {
-    const r = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, { signal: AbortSignal.timeout(5000) });
+    const r = await fetch(`https://dictionaryapi.dev{encodeURIComponent(word)}`, { signal: AbortSignal.timeout(5000) });
     const d = (await r.json())[0]?.meanings?.[0]?.definitions?.[0];
     if (!d) return res.status(404).json({ error: "not_found" });
     res.json({ word, definition: d.definition, example: d.example || "", synonyms: d.synonyms || [] });
@@ -44,18 +44,17 @@ app.post("/api/translate", async (req, res) => {
       !a.LANGS.includes(sourceLang) || !a.LANGS.includes(targetLang)) {
     return res.status(400).json({ error: "bad_request" });
   }
-  io.on("connection", (socket) => {
+  res.json(await a.translationEngine.translate(text, sourceLang, targetLang));
+});
+
+io.on("connection", (socket) => {
+  socket.data.userId = String(socket.handshake.auth?.userId || socket.id);
+
   socket.on("clear_chat", async (p) => {
     const roomId = socket.data.roomId || String(p?.roomId || "").slice(0, 64);
     if (!roomId) return;
     await gateway.clearRoom(roomId);
-    io.to(roomId).emit("chat_cleared");
   });
-
-    if (!roomId) return;
-    await gateway.clearRoom(roomId);
-  });
-  socket.data.userId = String(socket.handshake.auth?.userId || socket.id);
 
   socket.on("join_room", async (p) => {
     const roomId = String(p?.roomId || "").slice(0, 64);
@@ -107,6 +106,7 @@ app.post("/api/translate", async (req, res) => {
     if (roomId) socket.to(roomId).emit("system_notice", { text: `غادر ${userName} المحادثة` });
   });
 });
+
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`VoiceBridge يعمل على المنفذ ${PORT}`));
