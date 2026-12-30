@@ -10,7 +10,7 @@ async function translateWithGroq(text, sourceLang, targetLang) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
+model: "openai/gpt-oss-120b",
       messages: [
         { role: "system", content: "You are a translator. Translate the user text accurately. Return ONLY the translated text without quotes or explanations." },
         { role: "user", content: `Translate from ${sourceLang} to ${targetLang}:\n${text}` }
