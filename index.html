@@ -119,6 +119,15 @@
   <script src="/languages.js"></script>
   <script src="app.js"></script>
   <script src="call.js"></script>
+  <script>
+  const entrySelect = document.getElementById("entryLang");
+  if (entrySelect && entrySelect.options.length === 0 && typeof LANGUAGES !== "undefined") {
+    for (const l of LANGUAGES) {
+      entrySelect.add(new Option(`${l.flag} ${l.nativeName}`, l.code));
+    }
+    entrySelect.value = localStorage.getItem("vb:myLang") || "ar";
+  }
+</script>
 </body>
 </html>
 
