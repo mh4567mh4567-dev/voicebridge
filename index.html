@@ -8,25 +8,30 @@
 </head>
 <body>
 
-  <!-- شاشة الدخول الإجبارية قبل عرض الدردشة -->
-  <div id="welcomeOverlay" style="position:fixed;inset:0;background:rgba(11,16,32,0.96);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px">
-    <div style="background:var(--panel);padding:28px;border-radius:16px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:16px;border:1px solid #ffffff1a;box-shadow:0 20px 40px #00000080">
-      <h2 style="text-align:center;font-size:20px">مرحباً بك في VoiceBridge</h2>
-      <p style="text-align:center;font-size:13px;color:var(--muted)">أدخل اسمك واختر لغتك لبدء المحادثة الفورية</p>
+  <!-- شاشة الدخول المستقلة: تظهر وحدها تماماً قبل المحادثة -->
+  <div id="welcomeOverlay" style="min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg)">
+    <div style="background:var(--panel);padding:28px;border-radius:16px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px;border:1px solid #ffffff1a;box-shadow:0 20px 40px #00000080">
+      <h2 style="text-align:center;font-size:22px">مرحباً بك في VoiceBridge</h2>
+      <p style="text-align:center;font-size:13px;color:var(--muted)">أدخل بياناتك للانضمام إلى غرفة المحادثة</p>
       
-      <label>اسمك (مطلوب)
+      <label>اسم المستخدم (مطلوب)
         <input id="entryName" type="text" placeholder="اكتب اسمك هنا..." maxlength="30" required>
+      </label>
+
+      <label>رمز الغرفة (مطلوب)
+        <input id="entryRoom" type="text" value="room-101" placeholder="مثال: room-101" maxlength="64" required>
       </label>
       
       <label>لغتي التي أتحدث بها
         <select id="entryLang"></select>
       </label>
 
-      <button id="startChatBtn" type="button" style="padding:12px;font-size:15px;margin-top:4px">دخول المحادثة</button>
+      <button id="startChatBtn" type="button" style="padding:12px;font-size:15px;margin-top:6px">دخول المحادثة</button>
     </div>
   </div>
 
-  <div class="app">
+  <!-- واجهة المحادثة: مخفية تماماً (hidden) ولا تظهر إلا بعد الدخول -->
+  <div class="app" id="chatApp" hidden>
     <aside>
       <h1>VoiceBridge <small>AR / EN / DE</small></h1>
       <label>اسمك <input id="userName" type="text" placeholder="مستخدم"></label>
@@ -119,15 +124,6 @@
   <script src="/languages.js"></script>
   <script src="app.js"></script>
   <script src="call.js"></script>
-  <script>
-  const entrySelect = document.getElementById("entryLang");
-  if (entrySelect && entrySelect.options.length === 0 && typeof LANGUAGES !== "undefined") {
-    for (const l of LANGUAGES) {
-      entrySelect.add(new Option(`${l.flag} ${l.nativeName}`, l.code));
-    }
-    entrySelect.value = localStorage.getItem("vb:myLang") || "ar";
-  }
-</script>
 </body>
 </html>
 
