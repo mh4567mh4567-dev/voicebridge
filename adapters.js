@@ -71,5 +71,10 @@ function createVoicePipeline(gateway) {
     }
   };
 }
-
+async function clearRoom(roomId) {
+    rooms.delete(roomId);
+    fs.writeFileSync(DATA, JSON.stringify([...rooms]));
+    io.to(roomId).emit("chat_cleared", { roomId });
+  }
+return { publish, sendHistory, clearRoom };
 module.exports = { LANGS, translationEngine, createMessagingGateway, createVoicePipeline, buildMessage };
