@@ -1,12 +1,12 @@
 const $ = (id) => document.getElementById(id);
 const langNames = Object.fromEntries(LANGUAGES.map((l) => [l.code, l.nameAr]));
 const locales = Object.fromEntries(LANGUAGES.map((l) => [l.code, l.speechLocale]));
+
 for (const [id, def] of [["myLang", "ar"], ["peerLang", "en"]]) {
   for (const l of LANGUAGES) $(id).add(new Option(`${l.flag} ${l.nativeName}`, l.code));
   $(id).value = def;
 }
-for (const [v, name] of Object.entries(DIALECTS)) $("dialect").add(new Option(name, v));
-const localeOf = (lang) => (lang === "ar" ? $("dialect").value : locales[lang]);
+const localeOf = (lang) => locales[lang] || "ar-SA";
 
 let userId = localStorage.getItem("vbUserId");
 if (!userId) {
@@ -187,11 +187,10 @@ async function define(word) {
 }
 
 const general = ["gender", "view", "theme", "font", "rate", "pitch", "volume"];
-const perRoom = ["myLang", "peerLang", "dialect"];
+const perRoom = ["myLang", "peerLang"];
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
 function apply(values) { for (const [id, v] of Object.entries(values)) if ($(id)) $(id).value = v; }
 function look() {
-  $("dialect").parentElement.hidden = $("myLang").value !== "ar";
   document.body.dataset.theme = $("theme").value;
   $("messages").className = $("view").value;
   $("messages").style.fontSize = $("font").value;
@@ -217,26 +216,21 @@ $("inviteBtn").onclick = async () => {
   catch { caption(link); }
 };
 
-if ($("entryLang")) {
-  $("entryLang").replaceChildren();
-  for (const l of LANGUAGES) $("entryLang").add(new Option(`${l.flag} ${l.nativeName}`, l.code));
-  $("entryLang").value = $("myLang").value || "ar";
-}
-if ($("entryRoom")) {
-  $("entryRoom").value = invited || $("roomId").value || "room-101";
-}
-
-$("startChatBtn").onclick = () => {
-  const name = $("entryName").value.trim();
-  const roomCode = $("entryRoom").value.trim();
-
-  if (!name) {
-    $("entryName").style.borderColor = "#dc2626";
-    return $("entryName").focus();
+socket.on("room_peers", (peers) => {
+  const other = peers.find((p) => p.userId !== userId);
+  if (other && langNames[other.lang]) {
+    $("peerLang").value = other.lang;
+    $("pairLabel").textContent = `${langNames[$("myLang").value]} ⇄ ${langNames[other.lang]} (${other.name})`;
+  } else {
+    $("pairLabel").textContent = `${langNames[$("myLang").value]} ⇄ في انتظار الطرف الآخر...`;
   }
-  if (!roomCode) {
-    $("entryRoom").style.borderColor = "#dc2626";
-    return $("entryRoom").focus();
-  }
+});
 
-  $("userName").value = name;
+$("deleteChatBtn")?.addEventListener("click", () => {
+  if (!confirm("هل أنت متأكد من حذف المحادثة من الجانبين؟ لا يمكن التراجع.")) return;
+  socket.emit("clear_chat", { roomId: room() });
+});
+
+socket.on("chat_cleared", () => {
+  $("messages").replaceChildren();
+});
