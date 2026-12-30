@@ -85,5 +85,17 @@
 <script src="/languages.js"></script>
 <script src="app.js"></script>
 <script src="call.js"></script>
+  <script>
+  document.getElementById("deleteChatBtn")?.addEventListener("click", () => {
+    if (!confirm("هل أنت متأكد من حذف المحادثة من الجانبين؟ لا يمكن التراجع.")) return;
+    const roomId = document.getElementById("roomId")?.value.trim() || "room-101";
+    socket.emit("clear_chat", { roomId });
+  });
+
+  socket.on("chat_cleared", () => {
+    document.getElementById("messages")?.replaceChildren();
+  });
+</script>
+
 </body>
 </html>
